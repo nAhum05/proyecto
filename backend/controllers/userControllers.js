@@ -3,6 +3,14 @@ const User = require('../models/user');
 // Consultar perfil por ID
 exports.getProfile = async (req, res) => {
     try {
+        // H-01 (IDOR/BOLA): autorización a nivel de objeto.
+        // Un usuario normal solo puede consultar su propio perfil.
+        // Moderadores y administradores pueden consultar cualquiera.
+        const esElevado = ['moderador', 'administrador'].includes(req.user.role);
+        if (req.params.id !== req.user.id && !esElevado) {
+            return res.status(403).json({ message: 'No tienes permiso para consultar este perfil.' });
+        }
+
         const user = await User.findById(req.params.id).select('-password');
         if (!user) return res.status(404).json({ message: 'Usuario no encontrado' });
         res.json(user);

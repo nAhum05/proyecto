@@ -5,9 +5,11 @@ const User = require('../models/user');
 exports.createPost = async (req, res) => {
     try {
         const user = await User.findById(req.user.id);
-        if (user && user.status === 'baneado') {
-            return res.status(403).json({ 
-                message: 'Tu cuenta está baneada. No tienes permisos para crear publicaciones.' 
+        // H-05: validar el estado de la cuenta en el backend (no solo en el cliente).
+        // Se bloquea tanto a usuarios baneados como suspendidos.
+        if (user && (user.status === 'baneado' || user.status === 'suspendido')) {
+            return res.status(403).json({
+                message: 'Tu cuenta no tiene permisos para crear publicaciones.'
             });
         }
 
@@ -22,8 +24,10 @@ exports.createPost = async (req, res) => {
 // Ver todas las publicaciones
 exports.getPosts = async (req, res) => {
     try {
+        // H-02: minimización de datos. Se excluye el _id del autor para no
+        // exponer identificadores internos que faciliten la enumeración (H-01).
         const posts = await Post.find()
-            .populate('author', 'firstName lastName role')
+            .populate('author', 'firstName lastName role -_id')
             .sort({ createdAt: -1 });
         res.json(posts);
     } catch (error) {

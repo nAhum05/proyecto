@@ -18,6 +18,16 @@ connectDB();
 app.use(cors());
 app.use(express.json());
 
+// Cabeceras de seguridad HTTP (defensa en profundidad para H-03 y H-07).
+// No sustituyen a la migración a cookies HttpOnly, pero reducen la superficie
+// de ataque (clickjacking, sniffing de tipo MIME y fuga por Referer).
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
 // Limpieza de IP
 morgan.token('client-ip', (req) => {
     let ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
