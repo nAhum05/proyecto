@@ -9,6 +9,20 @@ exports.register = async (req, res) => {
   try {
     const { firstName, lastName, birthDate, email, password } = req.body;
 
+    // H-06: validación en el servidor (no solo en el cliente, que es evitable).
+    if (!firstName || !lastName || !birthDate || !email || !password) {
+      return res.status(400).json({ message: 'Todos los campos son obligatorios.' });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ message: 'El formato del correo electrónico no es válido.' });
+    }
+
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ message: 'La contraseña debe tener al menos 8 caracteres.' });
+    }
+
     // 1. Verificar si el correo ya existe en la base de datos
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -42,32 +56,35 @@ exports.login = async (req, res) => {
     const { email, password } = req.body;
 
     const user = await User.findOne({ email });
+
+    // H-04 (enumeración de usuarios): mensaje genérico e idéntico cuando el
+    // correo no existe o la contraseña es incorrecta, para no revelar qué
+    // cuentas están registradas.
     if (!user) {
-      return res.status(400).json({ message: 'usuario no encontrado' });
+      return res.status(400).json({ message: 'Credenciales inválidas.' });
     }
+
+    // 2. Comparar el hash antes de revelar cualquier dato del estado de la cuenta
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: 'Credenciales inválidas.' });
+    }
+
+    // H-05: el estado de la cuenta se valida en el backend tras verificar las
+    // credenciales. Ni suspendidos ni baneados pueden iniciar sesión.
     if (user.status === 'suspendido') {
-      return res.status(403).json({ 
-        message: 'Tu cuenta está suspendida. No puedes iniciar sesión.' 
+      return res.status(403).json({
+        message: 'Tu cuenta está suspendida. No puedes iniciar sesión.'
+      });
+    }
+    if (user.status === 'baneado') {
+      return res.status(403).json({
+        message: 'Tu cuenta ha sido baneada. No puedes iniciar sesión.'
       });
     }
 
-    // if (user.status === 'baneado') {
-    //   return res.status(403).json({
-    //     message: 'Tu cuenta ha sido baneada permanentemente.'
-    //   });
-    // }
-
-    // 2. Comparar el hash de mongo
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: 'contrasena incorrecta' });
-    }
-
-    // Registrar el evento de inicio de sesión en el historial
+    // Registrar el inicio de sesión (historial + último acceso) en una sola escritura
     user.historialSesiones.push({ fecha: new Date() });
-    await user.save();
-
-    //Registrar el timestamp del ultimo inicio de sesión
     user.ultimoInicioSesion = new Date();
     await user.save();
     

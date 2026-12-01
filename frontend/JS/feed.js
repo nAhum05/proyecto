@@ -22,6 +22,17 @@ const Toast = Swal.mixin({
   }
 });
 
+// H-07: escapar cualquier valor antes de insertarlo con innerHTML para evitar
+// XSS almacenado a través del contenido de las publicaciones o del autor.
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // 1. Validar sesión y obtener datos del usuario
 const token = localStorage.getItem('token');
 const user = JSON.parse(localStorage.getItem('user')); // <--- Leemos el usuario guardado
@@ -79,15 +90,15 @@ window.addEventListener('DOMContentLoaded', async () => {
         container.innerHTML += `
           <div class="post-card mb-3">
             <div class="d-flex justify-content-between align-items-center mb-1">
-              <span class="fw-bold text-white">${autor}</span>
-              <span class="role-badge">${rol}</span>
+              <span class="fw-bold text-white">${escapeHtml(autor)}</span>
+              <span class="role-badge">${escapeHtml(rol)}</span>
             </div>
             <div class="mb-2">
               <span style="font-size: 0.75rem; color: var(--gold-light); opacity: 0.85;">
-                <i class="fa-regular fa-clock me-1"></i>${fechaCreacion}
+                <i class="fa-regular fa-clock me-1"></i>${escapeHtml(fechaCreacion)}
               </span>
             </div>
-            <p class="post-content mb-0">${post.content}</p>
+            <p class="post-content mb-0">${escapeHtml(post.content)}</p>
           </div>
         `;
       }
